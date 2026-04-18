@@ -1,9 +1,24 @@
 from flask import Blueprint, request, jsonify
-from models import db, RawMaterial, Product, BillOfMaterial, Supplier
-from utils import require_fields, role_required
+from models import db, RawMaterial, Product, BillOfMaterial, Supplier, Warehouse
+from utils import require_fields, role_required, log_activity
 from sqlalchemy.exc import IntegrityError
 
 master_bp = Blueprint('master', __name__)
+
+# ================= WAREHOUSE =================
+@master_bp.route('/warehouse', methods=['POST'])
+@role_required('admin')
+@require_fields('name')
+def add_warehouse():
+    data = request.json
+    if db.session.query(Warehouse).filter_by(name=data['name']).first():
+        return jsonify({"error": "Warehouse sudah ada"}), 400
+    
+    new_wh = Warehouse(name=data['name'], location=data.get('location'))
+    db.session.add(new_wh)
+    log_activity("CREATE_WAREHOUSE", f"Menambah gudang: {data['name']}")
+    db.session.commit()
+    return jsonify({"message": "Warehouse added", "id": new_wh.id}), 201
 
 # ================= RAW MATERIAL =================
 @master_bp.route('/raw_material', methods=['POST'])
@@ -22,6 +37,7 @@ def add_raw_material():
     )
 
     db.session.add(new_material)
+    log_activity("CREATE_MATERIAL", f"Menambah material: {data['name']}")
     db.session.commit()
 
     return jsonify({"message": "Raw Material added", "id": new_material.id}), 201
@@ -40,11 +56,11 @@ def add_product():
     new_product = Product(
         name=data['name'],
         price=data['price'],
-        stock=data.get('stock', 0.0),
         min_stock=data.get('min_stock', 10.0)
     )
 
     db.session.add(new_product)
+    log_activity("CREATE_PRODUCT", f"Menambah produk: {data['name']}")
     db.session.commit()
 
     return jsonify({"message": "Product added", "id": new_product.id}), 201
@@ -58,7 +74,7 @@ def add_bom():
     data = request.json
 
     if data['quantity_needed'] <= 0:
-        return jsonify({"error": "Quantity must be greater than 0"}), 400
+        return jsonify({"error": "Quantity must be positive"}), 400
 
     new_bom = BillOfMaterial(
         product_id=data['product_id'],
@@ -69,47 +85,28 @@ def add_bom():
     try:
         db.session.add(new_bom)
         db.session.commit()
+        return jsonify({"message": "BOM added"}), 201
     except IntegrityError:
         db.session.rollback()
-        return jsonify({"error": "BOM sudah ada"}), 400
-
-    return jsonify({"message": "BOM entry added"}), 201
-
+        return jsonify({"error": "BOM already exists"}), 400
 
 # ================= SUPPLIER =================
-@master_bp.route('/supplier', methods=['POST', 'GET'])
+@master_bp.route('/supplier', methods=['POST'])
 @role_required(['admin', 'gudang'])
-def handle_supplier():
+@require_fields('name')
+def add_supplier():
+    data = request.json
+    new_supplier = Supplier(
+        name=data['name'],
+        contact=data.get('contact'),
+        address=data.get('address')
+    )
+    db.session.add(new_supplier)
+    db.session.commit()
+    return jsonify({"message": "Supplier added", "id": new_supplier.id}), 201
 
-    if request.method == 'POST':
-        data = request.json
-
-        if not data or 'name' not in data:
-            return jsonify({"error": "Nama supplier wajib diisi"}), 400
-
-        new_supplier = Supplier(
-            name=data['name'],
-            contact=data.get('contact', ''),
-            address=data.get('address', '')
-        )
-
-        db.session.add(new_supplier)
-        db.session.commit()
-
-        return jsonify({
-            "message": "Supplier berhasil ditambahkan",
-            "id": new_supplier.id
-        }), 201
-
-    elif request.method == 'GET':
-        suppliers = db.session.query(Supplier).limit(100).all()
-
-        return jsonify([
-            {
-                "id": s.id,
-                "name": s.name,
-                "contact": s.contact,
-                "address": s.address
-            }
-            for s in suppliers
-        ])
+@master_bp.route('/supplier', methods=['GET'])
+@role_required(['admin', 'gudang', 'sales'])
+def get_suppliers():
+    suppliers = db.session.query(Supplier).all()
+    return jsonify([{"id": s.id, "name": s.name, "contact": s.contact} for s in suppliers]), 200

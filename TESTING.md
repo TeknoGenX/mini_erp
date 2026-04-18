@@ -1,68 +1,44 @@
-# Dokumentasi Pengujian (Testing) Mini ERP
+# Dokumentasi Pengujian (Testing)
 
-Sistem ini dilengkapi dengan suite pengujian otomatis menggunakan **Pytest** untuk memastikan integritas logika bisnis, terutama pada mekanisme FIFO, perhitungan HPP, dan kontrol akses (RBAC).
+Sistem ini dilengkapi dengan suite pengujian otomatis menggunakan **Pytest** untuk menjamin kualitas logika bisnis inti.
 
-## 🧪 Persiapan Lingkungan Tes
+## 🧪 Isolasi Lingkungan
 
-Pengujian menggunakan database **SQLite In-Memory** melalui fixture di `tests/test_app.py`. Hal ini memastikan:
-1.  **Isolasi Total**: Tes tidak akan mengubah atau menghapus data di database produksi (`erp.db`).
-2.  **Kecepatan**: Operasi database di memori jauh lebih cepat daripada di disk.
-3.  **Konsistensi**: Database dibuat dari nol (`db.create_all()`) setiap kali fungsi tes dijalankan dan dihapus (`db.drop_all()`) setelah selesai.
+Pengujian menggunakan database **SQLite In-Memory**.
+- **Isolasi**: Data tes tidak akan mencemari database produksi (`erp.db`).
+- **Konsistensi**: Database dibuat ulang (`db.create_all()`) pada setiap awal fungsi pengujian.
 
-## 🚀 Cara Menjalankan Tes
+## 🚀 Perintah Pengujian
 
-Pastikan virtual environment Anda aktif, lalu jalankan perintah berikut di root direktori:
+Jalankan perintah berikut di terminal:
 
-### 1. Menjalankan Semua Tes
+### 1. Semua Pengujian
 ```bash
 PYTHONPATH=. pytest -v
 ```
 
-### 2. Menjalankan Tes dengan Output Debug (Print)
+### 2. Pengujian dengan Log Detail
 ```bash
 PYTHONPATH=. pytest -v -s
 ```
 
-### 3. Menjalankan File Tes Spesifik
-```bash
-PYTHONPATH=. pytest tests/test_app.py
-```
+## 📋 Cakupan Pengujian
 
-## 📋 Skenario Pengujian yang Dicakup
+### 1. Keamanan & RBAC
+- Menguji otorisasi JWT.
+- Memastikan role `sales` tidak dapat mengakses fungsi `admin` (403 Forbidden).
 
-### 1. Autentikasi & Keamanan (`test_register_login`)
-- Verifikasi registrasi user baru.
-- Verifikasi login dan perolehan token JWT.
-- Memastikan password disimpan dalam bentuk hash (bcrypt/pbkdf2).
+### 2. Manajemen Gudang & Isolasi
+- Memverifikasi stok di Gudang A tidak terpengaruh oleh transaksi di Gudang B.
 
-### 2. Alur Produksi & FIFO (`test_bom_flow`)
-- Alur lengkap: Beli Material -> Buat Produk -> Produksi.
-- Memastikan stok bahan baku berkurang dan stok produk bertambah.
-- Verifikasi perhitungan biaya produksi otomatis.
+### 3. Logika Finansial (FIFO & COGS)
+- Memastikan pembelian material dengan harga berbeda dikonsumsi sesuai urutan waktu.
+- Memverifikasi akurasi perhitungan HPP (HPP Produksi) dan Laba Kotor riil.
 
-### 3. Validasi Stok (`test_insufficient_stock`)
-- Memastikan sistem menolak produksi jika stok bahan baku tidak mencukupi.
-- Verifikasi pesan error yang sesuai.
+### 4. Validasi & Error Handling
+- Menguji penolakan sistem terhadap data yang tidak lengkap (400 Bad Request).
+- Menguji penanganan error 404 untuk endpoint yang salah.
 
-### 4. Kontrol Akses / RBAC (`test_rbac`)
-- Memastikan user dengan role `gudang` tidak bisa mengakses fitur admin (misal: tambah produk).
-- Memastikan response `403 Forbidden` dikembalikan pada akses ilegal.
-
-### 5. Manajemen Supplier (`test_supplier`)
-- Verifikasi CRUD data supplier.
-
-### 6. Laporan Keuangan Riil (`test_financial_report`)
-- Skenario akhir: Beli -> Produksi -> Jual.
-- Verifikasi laporan summary:
-    - `total_purchase_cost`: Total modal pembelian.
-    - `total_production_hpp`: Total biaya produksi yang terjadi.
-    - `total_sales_revenue`: Total omzet penjualan.
-    - `total_cogs_sold`: Harga Pokok Penjualan (HPP) dari barang yang terjual.
-    - `estimated_gross_profit`: Laba kotor yang dihitung secara akurat.
-
-## 🛠️ Tips Debugging
-
-Jika terjadi kegagalan tes:
-- Gunakan `-s` untuk melihat output log atau print di terminal.
-- Periksa `API.md` untuk memastikan skema JSON yang dikirim saat tes sudah benar.
-- Pastikan `warehouse_id` selalu disertakan dalam payload transaksi karena sistem sekarang mendukung multi-gudang.
+### 5. Admin & Pelaporan
+- Memverifikasi pencatatan log audit otomatis.
+- Menguji fitur ekspor Excel dan pagination pada laporan.

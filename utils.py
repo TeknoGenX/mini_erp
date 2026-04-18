@@ -42,17 +42,23 @@ def role_required(role_names):
         def decorator(*args, **kwargs):
             try:
                 current_user_id = get_jwt_identity()
+                # Use db.session.get for modern SQLAlchemy
                 user = db.session.get(User, int(current_user_id))
 
-                if not user or user.role not in role_names:
+                if not user:
+                    return jsonify({"error": "User tidak ditemukan"}), 401
+
+                if user.role not in role_names:
                     return jsonify({
                         "error": f"Akses ditolak. Dibutuhkan role: {role_names}"
                     }), 403
 
                 return fn(*args, **kwargs)
 
-            except Exception:
-                return jsonify({"error": "Unauthorized access"}), 401
+            except (ValueError, TypeError):
+                return jsonify({"error": "Invalid user identity"}), 401
+            except Exception as e:
+                return jsonify({"error": f"Internal error: {str(e)}"}), 500
 
         return decorator
     return wrapper

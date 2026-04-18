@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from models import db, User
-from utils import require_fields
+from utils import require_fields, log_activity
 from flask_jwt_extended import create_access_token
 import time
 
@@ -26,6 +26,7 @@ def register():
     new_user.set_password(data['password'])
 
     db.session.add(new_user)
+    log_activity("REGISTER", f"User {data['username']} terdaftar")
     db.session.commit()
 
     return jsonify({"message": "User berhasil didaftarkan"}), 201
@@ -42,6 +43,7 @@ def login():
     time.sleep(1)  # basic anti brute force
 
     if user and user.check_password(data['password']):
+        log_activity("LOGIN", f"User {data['username']} masuk", user_id=user.id)
         access_token = create_access_token(
             identity=str(user.id),
             additional_claims={"role": user.role}

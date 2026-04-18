@@ -19,7 +19,7 @@ def create_app():
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
     # JWT config
-    app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'jwt-secret')
+    app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'default-super-secret-key-erp-32-characters-long')
     app.config['JWT_ACCESS_TOKEN_EXPIRES'] = 3600  # 1 jam
 
     os.makedirs(app.instance_path, exist_ok=True)

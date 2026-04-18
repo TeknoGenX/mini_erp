@@ -12,6 +12,8 @@ report_bp = Blueprint('report', __name__)
 @report_bp.route('/stock', methods=['GET'])
 @jwt_required()
 def get_stock():
+    warehouse_id = request.args.get('warehouse_id', type=int)
+    
     materials = db.session.query(RawMaterial).limit(100).all()
     products = db.session.query(Product).limit(100).all()
 
@@ -20,7 +22,7 @@ def get_stock():
             {
                 "id": m.id,
                 "name": m.name,
-                "total_stock": m.total_stock,
+                "total_stock": m.get_total_stock(warehouse_id),
                 "unit": m.unit
             } for m in materials
         ],
@@ -28,7 +30,7 @@ def get_stock():
             {
                 "id": p.id,
                 "name": p.name,
-                "stock": p.stock
+                "stock": p.get_total_stock(warehouse_id)
             } for p in products
         ]
     })
@@ -86,11 +88,11 @@ def get_summary_report():
 
         return jsonify({
             "financial_summary": {
-                "total_purchase_cost": total_purchase,
-                "total_production_hpp": total_hpp_production,
-                "total_sales_revenue": total_sales,
-                "total_cogs_sold": total_cogs_sold,
-                "estimated_gross_profit": gross_profit
+                "total_purchase_cost": float(total_purchase),
+                "total_production_hpp": float(total_hpp_production),
+                "total_sales_revenue": float(total_sales),
+                "total_cogs_sold": float(total_cogs_sold),
+                "estimated_gross_profit": float(gross_profit)
             },
             "status": "success"
         }), 200

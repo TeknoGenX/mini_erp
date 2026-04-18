@@ -141,6 +141,8 @@ class Product(db.Model, TimestampMixin):
 
     boms = db.relationship('BillOfMaterial', backref='product', lazy='selectin', cascade="all, delete-orphan")
     product_stocks = db.relationship('ProductStock', backref='product', lazy='selectin', cascade="all, delete-orphan")
+    productions = db.relationship('Production', back_populates='product', cascade="all, delete-orphan")
+    sales = db.relationship('Sale', back_populates='product', cascade="all, delete-orphan")
 
     def get_total_stock(self, warehouse_id=None):
         query = db.session.query(func.coalesce(func.sum(ProductStock.qty), 0)) \
@@ -221,6 +223,9 @@ class Production(db.Model, TimestampMixin):
 
     date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
+    product = db.relationship('Product', back_populates='productions')
+
+
 
 # =========================
 # SALE
@@ -252,6 +257,8 @@ class Sale(db.Model, TimestampMixin):
     total_cogs = db.Column(Numeric(12, 2), default=0.0)
 
     date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    product = db.relationship('Product', back_populates='sales')
+
 
 
 # =========================
